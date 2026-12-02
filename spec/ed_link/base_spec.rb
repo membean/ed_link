@@ -4,10 +4,19 @@ RSpec.describe EdLink::Base do
   describe '#handle_errors' do
     [
       [400, 'BadRequestError'],
+      [401, 'UnauthorizedError'],
       [403, 'PermissionError'],
       [404, 'NotFoundError'],
+      [409, 'ClientError'],
+      [413, 'ClientError'],
+      [422, 'ClientError'],
       [429, 'RateLimitReachedError'],
-      [500, 'InternalServerError']
+      [500, 'InternalServerError'],
+      [501, 'ServerError'],
+      [502, 'BadGatewayError'],
+      [503, 'ServiceUnavailableError'],
+      [504, 'GatewayTimeoutError'],
+      [599, 'ServerError']
     ].each do |status|
       context "when HTTP status is #{status[0]}" do
         let(:exception) { "EdLink::#{status[1]}".constantize }
@@ -243,7 +252,7 @@ RSpec.describe EdLink::Base do
         it 'raises an EdLink error instead of a JSON::ParserError' do
           expect{
             EdLink::Base.request(method: method, path: path, params: params)
-          }.to raise_error(EdLink::InternalServerError, 'HTTP 502 (1/1 errors)')
+          }.to raise_error(EdLink::BadGatewayError, 'HTTP 502 (1/1 errors)')
         end
       end
 
@@ -284,7 +293,7 @@ RSpec.describe EdLink::Base do
         end
       end
 
-      context 'and the response is succcessful' do
+      context 'and the response is successful' do
         before do
           stub_request(:get, url).with(headers: request_headers).to_return(
             status: 200, body: payload.to_json, headers: response_headers
@@ -321,7 +330,7 @@ RSpec.describe EdLink::Base do
           { expand: bad_type }
         end
 
-        it 'raises and ArgumentError' do
+        it 'raises an ArgumentError' do
           expect{
             EdLink::Base.request(method: method, path: path, params: params)
           }.to raise_error(ArgumentError, "Expected \"expand\" param to be a String, got #{bad_type.class}.")
@@ -353,7 +362,7 @@ RSpec.describe EdLink::Base do
           { fields: bad_type }
         end
 
-        it 'raises and ArgumentError' do
+        it 'raises an ArgumentError' do
           expect{
             EdLink::Base.request(method: method, path: path, params: params)
           }.to raise_error(ArgumentError, "Expected \"fields\" param to be a String, got #{bad_type.class}.")
@@ -392,7 +401,7 @@ RSpec.describe EdLink::Base do
           { filter: bad_type }
         end
 
-        it 'raises and ArgumentError' do
+        it 'raises an ArgumentError' do
           expect{
             EdLink::Base.request(method: method, path: path, params: params)
           }.to raise_error(ArgumentError, "Expected \"filter\" param to be a Hash, got #{bad_type.class}.")
@@ -422,7 +431,7 @@ RSpec.describe EdLink::Base do
           { first: bad_type }
         end
 
-        it 'raises and ArgumentError' do
+        it 'raises an ArgumentError' do
           expect{
             EdLink::Base.request(method: method, path: path, params: params)
           }.to raise_error(ArgumentError, "Expected \"first\" param to be a Integer, got #{bad_type.class}.")

@@ -12,7 +12,7 @@ module EdLink
 
       # https://ed.link/docs/api/v2.0/periods/graph-get-period
       def find(id:, params: {})
-        path = "/periods/#{id}"
+        path = "/periods/#{segment(id)}"
         request(method: :get, path: path, params: params)
       end
     end

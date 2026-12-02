@@ -12,13 +12,13 @@ module EdLink
 
       # https://ed.link/docs/api/v2.0/courses/graph-list-classes
       def classes(id:, params: {})
-        path = "/courses/#{id}/classes"
+        path = "/courses/#{segment(id)}/classes"
         request(method: :get, path: path, params: params)
       end
 
       # https://ed.link/docs/api/v2.0/courses/graph-get-course
       def find(id:, params: {})
-        path = "/courses/#{id}"
+        path = "/courses/#{segment(id)}"
         request(method: :get, path: path, params: params)
       end
     end

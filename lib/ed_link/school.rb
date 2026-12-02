@@ -6,7 +6,7 @@ module EdLink
     class << self
       # https://ed.link/docs/api/v2.0/schools/graph-list-administrators
       def administrators(id:, params: {})
-        path = "/schools/#{id}/administrators"
+        path = "/schools/#{segment(id)}/administrators"
         request(method: :get, path: path, params: params)
       end
 
@@ -18,43 +18,43 @@ module EdLink
 
       # https://ed.link/docs/api/v2.0/schools/graph-list-classes
       def classes(id:, params: {})
-        path = "/schools/#{id}/classes"
+        path = "/schools/#{segment(id)}/classes"
         request(method: :get, path: path, params: params)
       end
 
       # https://ed.link/docs/api/v2.0/schools/graph-list-courses
       def courses(id:, params: {})
-        path = "/schools/#{id}/courses"
+        path = "/schools/#{segment(id)}/courses"
         request(method: :get, path: path, params: params)
       end
 
       # https://ed.link/docs/api/v2.0/schools/graph-get-school
       def find(id:, params: {})
-        path = "/schools/#{id}"
+        path = "/schools/#{segment(id)}"
         request(method: :get, path: path, params: params)
       end
 
       # https://ed.link/docs/api/v2.0/schools/graph-list-people
       def people(id:, params: {})
-        path = "/schools/#{id}/people"
+        path = "/schools/#{segment(id)}/people"
         request(method: :get, path: path, params: params)
       end
 
       # https://ed.link/docs/api/v2.0/schools/graph-list-sessions
       def sessions(id:, params: {})
-        path = "/schools/#{id}/sessions"
+        path = "/schools/#{segment(id)}/sessions"
         request(method: :get, path: path, params: params)
       end
 
       # https://ed.link/docs/api/v2.0/schools/graph-list-students
       def students(id:, params: {})
-        path = "/schools/#{id}/students"
+        path = "/schools/#{segment(id)}/students"
         request(method: :get, path: path, params: params)
       end
 
       # https://ed.link/docs/api/v2.0/schools/graph-list-teachers
       def teachers(id:, params: {})
-        path = "/schools/#{id}/teachers"
+        path = "/schools/#{segment(id)}/teachers"
         request(method: :get, path: path, params: params)
       end
     end

@@ -12,7 +12,7 @@ module EdLink
 
       # https://ed.link/docs/api/v2.0/sessions/graph-get-session
       def find(id:, params: {})
-        path = "/sessions/#{id}"
+        path = "/sessions/#{segment(id)}"
         request(method: :get, path: path, params: params)
       end
     end

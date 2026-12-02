@@ -267,19 +267,35 @@ end
 # Error responses that aren't JSON (e.g. an HTML page from a proxy during
 # an outage) still raise the matching EdLink error, with the HTTP status
 # as the message:
-#=> EdLink::InternalServerError: HTTP 502 (1/1 errors)
+#=> EdLink::BadGatewayError: HTTP 502 (1/1 errors)
+
+# Rescue a whole group of errors. 5xx errors are usually worth retrying;
+# 4xx errors mean the request needs to change.
+begin
+  EdLink::School.all
+rescue EdLink::ServerError => error
+  # retry later
+rescue EdLink::ClientError => error
+  # fix the request
+end
 ```
 
-| HTTP status | Exception |
-|---|---|
-| 400 | `EdLink::BadRequestError` |
-| 401 | `EdLink::UnauthorizedError` |
-| 403 | `EdLink::PermissionError` |
-| 404 | `EdLink::NotFoundError` |
-| 429 | `EdLink::RateLimitReachedError` |
-| Any other non-2xx | `EdLink::InternalServerError` |
+| HTTP status | Exception | Group |
+|---|---|---|
+| 400 | `EdLink::BadRequestError` | `EdLink::ClientError` |
+| 401 | `EdLink::UnauthorizedError` | `EdLink::ClientError` |
+| 403 | `EdLink::PermissionError` | `EdLink::ClientError` |
+| 404 | `EdLink::NotFoundError` | `EdLink::ClientError` |
+| 429 | `EdLink::RateLimitReachedError` | `EdLink::ClientError` |
+| Any other 4xx | `EdLink::ClientError` | — |
+| 500 | `EdLink::InternalServerError` | `EdLink::ServerError` |
+| 502 | `EdLink::BadGatewayError` | `EdLink::ServerError` |
+| 503 | `EdLink::ServiceUnavailableError` | `EdLink::ServerError` |
+| 504 | `EdLink::GatewayTimeoutError` | `EdLink::ServerError` |
+| Any other 5xx | `EdLink::ServerError` | — |
+| Anything else | `EdLink::EdLinkError` | — |
 
-All of these inherit from `EdLink::EdLinkError`. Note that EdLink reports invalid or expired tokens as a `400` (codes `INVALID_TOKEN` / `EXPIRED_TOKEN`), so they raise `BadRequestError`. Check `error.errors` for the code.
+`ClientError` and `ServerError` both inherit from `EdLink::EdLinkError`, so `rescue EdLink::EdLinkError` catches every API error. `EdLink::ConfigurationError` (raised when no access token is set) is separate, because no request was made. Note that EdLink reports invalid or expired tokens as a `400` (codes `INVALID_TOKEN` / `EXPIRED_TOKEN`), so they raise `BadRequestError`. Check `error.errors` for the code.
 
 ## Development
 
