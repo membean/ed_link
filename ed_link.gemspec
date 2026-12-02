@@ -36,7 +36,7 @@ Gem::Specification.new do |spec|
   # Uncomment to register a new dependency of your gem
   spec.add_dependency "activesupport", ">= 7"
   spec.add_dependency "csv", ">= 3"
-  spec.add_dependency "httparty", "~> 0.2"
+  spec.add_dependency "httparty", ">= 0.24", "< 1"
   spec.add_development_dependency "pry", "~> 0.1"
   spec.add_development_dependency "rake", "~> 13.0"
   spec.add_development_dependency "rspec", "~> 3.5"
