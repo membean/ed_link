@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-02
+
+### Breaking changes
+
+- API errors are now grouped under `EdLink::ClientError` (4xx) and `EdLink::ServerError` (5xx), both subclasses of `EdLink::EdLinkError`.
+- 502, 503 and 504 now raise `BadGatewayError`, `ServiceUnavailableError` and `GatewayTimeoutError` (all `ServerError`s) instead of `InternalServerError`.
+- 4xx statuses without their own class (e.g. 409, 413, 422) now raise `ClientError` instead of `InternalServerError`. Other 5xx statuses raise `ServerError`.
+- `EdLink::Base.parse_errors` has been removed. Use `EdLink.error_class_for(status)` instead.
+
+### Fixes
+
+- The error message no longer raises `NoMethodError` when the API returns an empty `$errors` array, and it uses the message from a single `$error` hash.
+
 ## [0.0.8] - 2026-12-01
 
 - Fix `next` dropping the `$cursor` param, which made every call return the first page again.

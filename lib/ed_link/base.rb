@@ -12,7 +12,7 @@ module EdLink
 
     class << self
       def handle_errors(response:)
-        error_type = parse_errors(response: response)
+        error_class = EdLink.error_class_for(response.code.to_i)
         json = parse_body(response: response)
         # Some error responses, such as 401 Unauthorized, have an $error
         # key (singular) instead of an $errors key (plural). Responses that
@@ -20,7 +20,7 @@ module EdLink
         # fall back to the HTTP status code.
         errors = json[:$errors] || json[:$error] || "HTTP #{response.code}"
         headers = response.headers
-        raise "EdLink::#{error_type}".constantize.new(errors, headers)
+        raise error_class.new(errors, headers)
       end
 
       def next(url:, method: :get, params: {})
@@ -65,23 +65,6 @@ module EdLink
         parsed.is_a?(Hash) ? parsed.deep_symbolize_keys : parsed
       rescue JSON::ParserError
         {}
-      end
-
-      def parse_errors(response:)
-        case response.code.to_i
-        when 400
-          'BadRequestError'
-        when 401
-          'UnauthorizedError'
-        when 403
-          'PermissionError'
-        when 404
-          'NotFoundError'
-        when 429
-          'RateLimitReachedError'
-        else
-          'InternalServerError'
-        end
       end
 
       def parse_params(params:)
