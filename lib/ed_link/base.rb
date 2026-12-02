@@ -57,6 +57,17 @@ module EdLink
 
       private
 
+      # Escapes an ID for use as a single URL path segment, so characters
+      # like "/", "?" or "#" can't change which endpoint is requested. A
+      # blank ID would turn e.g. /schools/:id into /schools (the list
+      # endpoint), so it raises instead.
+      def segment(id)
+        value = id.to_s
+        raise ArgumentError.new('Expected an ID, got a blank value.') if value.strip.empty?
+
+        ERB::Util.url_encode(value)
+      end
+
       def parse_body(response:)
         body = response.body
         return {} if body.nil? || body.strip.empty?
