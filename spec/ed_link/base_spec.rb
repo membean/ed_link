@@ -45,7 +45,7 @@ RSpec.describe EdLink::Base do
     let(:cursor) { '622bea99-3bdd-4bdc-8e55-6f87bed32dfe' }
     let(:method) { :get }
     let(:params) do
-      { query: { '$cursor' => cursor } }
+      { cursor: cursor }
     end
     let(:path) { "/schools" }
     let(:url) do
@@ -61,12 +61,7 @@ RSpec.describe EdLink::Base do
 
     context 'when the "first" params is included' do
       let(:params) do
-        { 
-          query: {
-            '$cursor' => cursor,
-            '$first' => 1
-          }
-        }
+        { first: 1, cursor: cursor }
       end
       let(:input_params) do
         { first: 1 }
@@ -75,6 +70,48 @@ RSpec.describe EdLink::Base do
       it 'requests the next page of data' do
         expect(EdLink::Base).to receive(:request).with(method: method, path: path, params: params)
         EdLink::Base.next(method: method, url: "#{url}?$cursor=#{cursor}", params: input_params)
+      end
+
+      it 'does not mutate the caller\'s params' do
+        allow(EdLink::Base).to receive(:request)
+        EdLink::Base.next(method: method, url: "#{url}?$cursor=#{cursor}", params: input_params)
+        expect(input_params).to eq({ first: 1 })
+      end
+    end
+
+    context 'when the url has other query params after the cursor' do
+      it 'extracts only the cursor' do
+        expect(EdLink::Base).to receive(:request).with(method: method, path: path, params: params)
+        EdLink::Base.next(method: method, url: "#{url}?$cursor=#{cursor}&$first=5")
+      end
+    end
+
+    context 'when the url is not an EdLink Graph API url' do
+      it 'raises an ArgumentError' do
+        expect{
+          EdLink::Base.next(method: method, url: "https://example.com/schools?$cursor=#{cursor}")
+        }.to raise_error(ArgumentError, 'Expected "url" to start with https://ed.link/api/v2/graph.')
+      end
+    end
+
+    context 'when making a real request' do
+      let(:access_token) { 'FAKE-TOKEN' }
+
+      before { EdLink.configuration.access_token = access_token }
+      after { EdLink.configuration.access_token = nil }
+
+      it 'sends the cursor to the API' do
+        stub = stub_request(:get, "#{url}?$cursor=#{cursor}")
+          .to_return(status: 200, body: { '$data': [] }.to_json)
+        EdLink::Base.next(url: "#{url}?$cursor=#{cursor}")
+        expect(stub).to have_been_requested
+      end
+
+      it 'sends the cursor and page size to the API' do
+        stub = stub_request(:get, "#{url}?$cursor=#{cursor}&$first=1")
+          .to_return(status: 200, body: { '$data': [] }.to_json)
+        EdLink::Base.next(url: "#{url}?$cursor=#{cursor}", params: { first: 1 })
+        expect(stub).to have_been_requested
       end
     end
 
@@ -193,6 +230,57 @@ RSpec.describe EdLink::Base do
           expect{
             EdLink::Base.request(method: method, path: path, params: params)
           }.to raise_error(EdLink::BadRequestError, "#{message} (1/1 errors)")
+        end
+      end
+
+      context 'and the response is not JSON' do
+        before do
+          stub_request(:get, url).to_return(
+            status: 502, body: '<html>Bad Gateway</html>', headers: { 'content-type': ['text/html'] }
+          )
+        end
+
+        it 'raises an EdLink error instead of a JSON::ParserError' do
+          expect{
+            EdLink::Base.request(method: method, path: path, params: params)
+          }.to raise_error(EdLink::InternalServerError, 'HTTP 502 (1/1 errors)')
+        end
+      end
+
+      context 'and the response has no body' do
+        before do
+          stub_request(:get, url).to_return(status: 204, body: '')
+        end
+
+        it 'returns an empty hash' do
+          expect(EdLink::Base.request(method: method, path: path, params: params)).to eq({})
+        end
+      end
+
+      context 'and the token is set per thread via EdLink::Current' do
+        before do
+          stub_request(:get, url).to_return do |request|
+            # Hold each request open briefly so the threads overlap.
+            sleep 0.01
+            { status: 200, body: { '$data': request.headers['Authorization'] }.to_json }
+          end
+        end
+
+        it 'sends each thread its own token' do
+          tokens = Array.new(8) { |i| "token-#{i}" }
+          results = tokens.map do |token|
+            Thread.new do
+              EdLink::Current.access_token = token
+              EdLink::Base.request(method: method, path: path)[:$data]
+            end
+          end.map(&:value)
+
+          expect(results).to eq(tokens.map { |token| "Bearer #{token}" })
+        end
+
+        it 'does not leave the token in the shared class-level headers' do
+          EdLink::Base.request(method: method, path: path)
+          expect(EdLink::Base.headers.keys.map(&:to_s)).not_to include('Authorization')
         end
       end
 

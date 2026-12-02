@@ -1,6 +1,6 @@
 # EdLink
 
-A very thin wrapper around the [EdLink Graph API (v2)](https://ed.link/docs/api/v2.0/introduction).
+A very thin wrapper around the [EdLink Graph API (v2)](https://ed.link/docs/api/v2.0/overview).
 
 ## Installation
 
@@ -26,9 +26,29 @@ EdLink.configure do |config|
 end
 ```
 
+The `access_token` must be a valid [integration access token](https://ed.link/docs/api/v2.0/authorization/graph) for the EdLink Graph API. The gem does not read any `ENV` variables itself, so you can load the token from wherever you like.
+
+### Per-request tokens (multiple integrations / threads)
+
+If your app talks to more than one integration (for example, one per school district), set the token with `EdLink::Current` instead. `EdLink::Current` is an `ActiveSupport::CurrentAttributes` class, so each thread (and each Rails request or job) gets its own value. When it's set, it takes priority over `config.access_token`.
+
+```ruby
+threads = district_tokens.map do |token|
+  Thread.new do
+    EdLink::Current.access_token = token
+    EdLink::School.all
+  end
+end
+results = threads.map(&:value)
+```
+
+In Rails, `EdLink::Current` is reset automatically at the end of each request and job. Outside Rails, call `EdLink::Current.reset` when you're done if threads are reused (e.g. in a thread pool).
+
 ## Usage
 
-Expects an `ENV` variable called `EDLINK_API_TOKEN` that is a valid API access token for the EdLink Graph API. [Take a look at each resource](https://github.com/membean/ed_link/tree/main/lib/ed_link) to see the methods that correspond to the endpoints in the [EdLink Graph API documentation](https://ed.link/docs/api/v2.0/introduction).
+[Take a look at each resource](https://github.com/membean/ed_link/tree/main/lib/ed_link) to see the methods that correspond to the endpoints in the [EdLink Graph API documentation](https://ed.link/docs/api/v2.0/overview).
+
+Successful responses (any `2xx` status) are returned as a Hash with symbolized keys. A successful response with an empty body returns `{}`.
 
 The [EdLink Developer Guides](https://ed.link/docs/guides/v2.0/introduction) have more information that is important to review:
 
@@ -184,7 +204,10 @@ EdLink::School.all(params: params)
 ```
 
 ```ruby 
-# Using the $next URL to retrieve the next page of results:
+# Using the $next URL to retrieve the next page of results. Pass the $next
+# URL exactly as the API returned it. It must be a Graph API URL
+# (https://ed.link/api/v2/graph/...) with a $cursor param, otherwise an
+# ArgumentError is raised.
 EdLink::School.next(
   url: 'https://ed.link/api/v2/graph/schools?$cursor=46aef3e1-e9a7-4167-9da7-85999f34310e'
 )
@@ -241,11 +264,26 @@ rescue EdLink::BadRequestError => error
   puts error.headers 
 end
 
+# Error responses that aren't JSON (e.g. an HTML page from a proxy during
+# an outage) still raise the matching EdLink error, with the HTTP status
+# as the message:
+#=> EdLink::InternalServerError: HTTP 502 (1/1 errors)
 ```
+
+| HTTP status | Exception |
+|---|---|
+| 400 | `EdLink::BadRequestError` |
+| 401 | `EdLink::UnauthorizedError` |
+| 403 | `EdLink::PermissionError` |
+| 404 | `EdLink::NotFoundError` |
+| 429 | `EdLink::RateLimitReachedError` |
+| Any other non-2xx | `EdLink::InternalServerError` |
+
+All of these inherit from `EdLink::EdLinkError`. Note that EdLink reports invalid or expired tokens as a `400` (codes `INVALID_TOKEN` / `EXPIRED_TOKEN`), so they raise `BadRequestError`. Check `error.errors` for the code.
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+After checking out the repo, run `bin/setup` to install dependencies. Then, run `bundle exec rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
 
 To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
 
