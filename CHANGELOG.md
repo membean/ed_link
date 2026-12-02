@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
+### Breaking changes
+
+- Require Ruby 3.2 or newer (was 3.0). Ruby 3.0 and 3.1 are end-of-life, and the locked dependencies (Bundler 4, multi_xml 0.9) already need 3.2.
+
+### Other changes
+
+- Run the specs on GitHub Actions for every pull request and push to `main`, on Ruby 3.2, 3.3 and 3.4.
+
 ## [0.1.0] - 2026-12-02
 
 ### Breaking changes
