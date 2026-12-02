@@ -12,7 +12,7 @@ Gem::Specification.new do |spec|
   spec.description   = "A very thin wrapper for interacting with the EdLink API. Returns a hash of the API response, and provides messaging when errors are returned."
   spec.homepage      = "https://github.com/membean/ed_link"
   spec.license = "MIT"
-  spec.required_ruby_version = ">= 3.0.0"
+  spec.required_ruby_version = ">= 3.2.0"
 
   spec.metadata["allowed_push_host"] = "TODO: Set to your gem server 'https://example.com'"
 

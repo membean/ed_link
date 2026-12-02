@@ -63,7 +63,7 @@ RSpec.describe 'EdLink requests' do
     it 'leaves UUIDs and integers unchanged' do
       uuid = 'e8b207c7-7b80-477c-ae7b-6020de91d46f'
       integer = 123456
-      expect(EdLink::Base.send(:segment, uuid)).to eq(uui)
+      expect(EdLink::Base.send(:segment, uuid)).to eq(uuid)
       expect(EdLink::Base.send(:segment, integer)).to eq("#{integer}")
     end
   end
