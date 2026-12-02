@@ -13,10 +13,12 @@ module EdLink
     class << self
       def handle_errors(response:)
         error_type = parse_errors(response: response)
-        json = JSON.parse(response.body).deep_symbolize_keys
+        json = parse_body(response: response)
         # Some error responses, such as 401 Unauthorized, have an $error
-        # key (singular) instead of an $errors key (plural).
-        errors = json[:$errors] || json[:$error]
+        # key (singular) instead of an $errors key (plural). Responses that
+        # are not JSON (e.g. an HTML 502 page from a proxy) have neither, so
+        # fall back to the HTTP status code.
+        errors = json[:$errors] || json[:$error] || "HTTP #{response.code}"
         headers = response.headers
         raise "EdLink::#{error_type}".constantize.new(errors, headers)
       end
@@ -24,31 +26,46 @@ module EdLink
       def next(url:, method: :get, params: {})
         raise_argument_error(label: 'method', param: method, type: Symbol) if method.class != Symbol
         raise_argument_error(label: 'url', param: url, type: String) if url && url.class != String
-        
+
         # Validate the url and form the request
-        uri = URI(url.split(EdLink::Base.base_uri)[1])
-        if uri.query.nil? || !uri.query.include?('$cursor=')
+        unless url.start_with?(EdLink::Base.base_uri)
+          raise ArgumentError.new("Expected \"url\" to start with #{EdLink::Base.base_uri}.")
+        end
+        uri = URI(url.delete_prefix(EdLink::Base.base_uri))
+        query = uri.query.nil? ? {} : URI.decode_www_form(uri.query).to_h
+        cursor = query['$cursor']
+        if cursor.nil? || cursor.empty?
           raise ArgumentError.new('Expected "url" to have a "$cursor" query param.')
         end
-        path = uri.path
-        cursor = uri.query.split('$cursor=')[1]
-        params.merge!({ cursor: cursor })
-        params = parse_params(params: params)
-        request(method: method, path: path, params: params)
+
+        # Pass the raw params through; #request compiles them exactly once.
+        request(method: method, path: uri.path, params: params.merge(cursor: cursor))
       end
 
       def request(method:, path:, params: {})
         token = EdLink::Current.access_token || EdLink.configuration.access_token
-        headers({ 'Authorization': "Bearer #{token}" })
-        params = parse_params(params: params)
-        response = self.send(method.to_s, path, params)
-        json = JSON.parse(response.body).deep_symbolize_keys
-        return json if response.code.to_i == 200
+        options = parse_params(params: params)
+        # Send the token with this request only. Setting it via the class-level
+        # `headers` method would mutate HTTParty's shared default headers, so
+        # concurrent threads could send each other's tokens.
+        options = options.merge(headers: { 'Authorization' => "Bearer #{token}" })
+        response = self.send(method.to_s, path, options)
+        return parse_body(response: response) if (200..299).cover?(response.code.to_i)
 
         handle_errors(response: response)
       end
 
       private
+
+      def parse_body(response:)
+        body = response.body
+        return {} if body.nil? || body.strip.empty?
+
+        parsed = JSON.parse(body)
+        parsed.is_a?(Hash) ? parsed.deep_symbolize_keys : parsed
+      rescue JSON::ParserError
+        {}
+      end
 
       def parse_errors(response:)
         case response.code.to_i
@@ -82,7 +99,7 @@ module EdLink
         # Ensure params are in the correct format.
         raise_argument_error(label: 'after', param: after, type: String) if after && after.class != String
         raise_argument_error(label: 'before', param: before, type: String) if before && before.class != String
-        raise_argument_error(label: 'cursor', param: expand, type: String) if cursor && cursor.class != String
+        raise_argument_error(label: 'cursor', param: cursor, type: String) if cursor && cursor.class != String
         raise_argument_error(label: 'expand', param: expand, type: String) if expand && expand.class != String
         raise_argument_error(label: 'fields', param: fields, type: String) if fields && fields.class != String
         raise_argument_error(label: 'filter', param: filter, type: Hash)if filter && filter.class != Hash
